@@ -1,0 +1,19 @@
+[package]
+name = "fasttext-parser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+encoding_rs.workspace = true
+quick-xml.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+zip.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

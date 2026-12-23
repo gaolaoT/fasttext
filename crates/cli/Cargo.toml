@@ -1,0 +1,21 @@
+[package]
+name = "fasttext-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "fasttext"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+fasttext-core = { path = "../core" }
+fasttext-parser = { path = "../parser" }
+fasttext-scheduler = { path = "../scheduler" }
+fasttext-watcher = { path = "../watcher" }
+rayon.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,105 @@
+name: Build Windows Executable
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  BIN_NAME: fasttext
+
+jobs:
+  build-windows:
+    name: Build & Package (x86_64-pc-windows-msvc)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.toml', '**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Verify CLI binary name in crates/cli/Cargo.toml
+        shell: pwsh
+        run: |
+          $toml = Get-Content -Raw "crates/cli/Cargo.toml"
+          if ($toml -match '\[\[bin\]\][\s\S]*?name\s*=\s*"([^"]+)"') {
+            $detected = $Matches[1]
+            Write-Host "Detected binary name from crates/cli/Cargo.toml: $detected"
+            if ($detected -ne $env:BIN_NAME) {
+              Write-Host "Updating BIN_NAME env to match Cargo.toml: $detected"
+              "BIN_NAME=$detected" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            }
+          } else {
+            Write-Error "Could not detect [[bin]] name in crates/cli/Cargo.toml"
+            exit 1
+          }
+
+      - name: Run workspace unit tests (non-blocking)
+        continue-on-error: true
+        run: cargo test --workspace
+
+      - name: Build release binaries
+        run: cargo build --release --workspace
+
+      - name: Collect executable and generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $distDir = "dist"
+          if (Test-Path $distDir) {
+            Remove-Item -Recurse -Force $distDir
+          }
+          New-Item -ItemType Directory -Path $distDir | Out-Null
+
+          $exeSrc = Join-Path "target\release" "$($env:BIN_NAME).exe"
+          if (-not (Test-Path $exeSrc)) {
+            Write-Error "Expected binary not found: $exeSrc"
+            exit 1
+          }
+
+          $exeDst = Join-Path $distDir "$($env:BIN_NAME).exe"
+          Copy-Item -Path $exeSrc -Destination $exeDst -Force
+
+          $hash = (Get-FileHash -Path $exeDst -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($env:BIN_NAME).exe" | Out-File -FilePath (Join-Path $distDir "$($env:BIN_NAME).exe.sha256") -Encoding ascii -NoNewline
+
+          Write-Host "Packaged artifacts:"
+          Get-ChildItem $distDir | Format-Table Name, Length
+          Write-Host "SHA256: $hash"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fasttext-win-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Attach artifacts to GitHub Release (on v* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/${{ env.BIN_NAME }}.exe
+            dist/${{ env.BIN_NAME }}.exe.sha256

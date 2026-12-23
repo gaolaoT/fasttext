@@ -55,10 +55,10 @@ impl UsnWatcher {
 
         use windows_sys::Win32::Foundation::{
             CloseHandle, GetLastError, ERROR_JOURNAL_ENTRY_DELETED, ERROR_JOURNAL_NOT_ACTIVE,
-            FILE_SHARE_READ, FILE_SHARE_WRITE, GENERIC_READ, INVALID_HANDLE_VALUE,
+             GENERIC_READ, INVALID_HANDLE_VALUE,
         };
         use windows_sys::Win32::Storage::FileSystem::{
-            CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, OPEN_EXISTING,
+            FILE_SHARE_READ, FILE_SHARE_WRITE,CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, OPEN_EXISTING,
         };
         use windows_sys::Win32::System::Ioctl::{
             FSCTL_QUERY_USN_JOURNAL, FSCTL_READ_USN_JOURNAL, READ_USN_JOURNAL_DATA_V0,
